@@ -10,11 +10,23 @@ A performance and stress testing project migrated from Apache JMeter ([`referenc
 locust-performance-test/
 ├── .github/workflows/performance.yml
 ├── reference/triv-web-stress-test.jmx
-├── tests/check_migration.py
+├── tests/
+│   ├── check_migration.py
+│   └── test_reporting.py
 ├── .gitignore
 ├── locust.conf
 ├── locustfile.py
 ├── report_builder.py
+├── reporting/
+│   ├── __init__.py
+│   ├── analysis.py
+│   ├── charts.py
+│   ├── collector.py
+│   ├── html_renderer.py
+│   ├── integration.py
+│   ├── models.py
+│   ├── pdf_exporter.py
+│   └── sla.py
 ├── requirements.txt
 ├── Start Locust.command
 ├── README.md
@@ -70,9 +82,20 @@ python -m locust --headless --host https://your-test-environment.example \
   --csv reports/run --html reports/run.html
 ```
 - Generated outputs:
-  - `reports/run.html` — interactive visual HTML report featuring KPI summary cards, an executive summary, offline SVG charts (percentile distribution, throughput/failures over time, and response-time trends), and endpoint tables.
-  - `reports/run.pdf` — landscape PDF report automatically rendered directly from `reports/run.html` via local headless Chrome/Edge/Chromium.
+  - `reports/run.html` — interactive visual HTML report featuring Test Overview (separate Execution and SLA status badges), 5 KPI summary cards, an automated Executive Summary, 4 interactive SVG charts (Latency Percentile Distribution, Throughput & Failures Over Time, Response Time Trend, Concurrent Users Over Time), SLA Quality Gate table, sortable/filterable Endpoint Statistics, and Failure/Bottleneck Insights.
+  - `reports/run.pdf` — print-optimized landscape PDF report rendered directly from the exact same `ReportData` source of truth via local headless Chrome/Edge/Chromium.
   - CSV files (`run_stats.csv`, `run_failures.csv`, `run_stats_history.csv`, `run_exceptions.csv`).
+- Optional Quality Gate & Advanced Analysis flags:
+  - `--sla-config <sla.json>` (or `LOCUST_SLA_CONFIG` / auto-detected `sla.json`): evaluate global & per-endpoint SLA thresholds (`PASSED` / `FAILED`; defaults to `NOT EVALUATED` when unconfigured). Example `sla.json`:
+    ```json
+    {
+      "global": { "error_rate_pct": 1.0, "p95_ms": 500, "min_rps": 5.0 },
+      "endpoints": { "GET Homepage": { "p95_ms": 400 } }
+    }
+    ```
+  - `--fail-on-sla`: exit with code `1` when SLA evaluation fails.
+  - `--baseline <summary.json>` & `--save-summary <summary.json>`: compare against a baseline run for regression detection.
+  - `--test-env <name>`, `--test-type <label>`, `--include-system-metrics`: enrich report metadata and generator host metrics.
 - In the Web UI (`http://127.0.0.1:8089`), the **Download Data** tab provides both **Download Report** (HTML) and **Download Report (PDF)** (`/stats/report/pdf`).
 - Existing HTML reports can also be re-exported to PDF at any time via `python report_builder.py reports/run.html`.
 - If any request failure or runtime exception occurs, Locust exits with a **nonzero exit code (`1`)**.
@@ -83,6 +106,7 @@ Navigate to **Actions** -> **Performance Test** -> **Run workflow** (`workflow_d
 ### Local Automated Self-Check
 ```bash
 python tests/check_migration.py
+python tests/test_reporting.py
 ```
 Verifies all scenario behavior, CLI/Web UI validation, and CSV/HTML/PDF report generation against an ephemeral `127.0.0.1` dummy HTTP server without contacting the real target host. For a deep-dive explanation of every test file and internal component, see [`TEST_GUIDE.md`](TEST_GUIDE.md).
 
@@ -97,3 +121,4 @@ Verifies all scenario behavior, CLI/Web UI validation, and CSV/HTML/PDF report g
 
 1. **No Client-Side JavaScript Rendering:** Like the source JMeter test plan, Locust exercises HTTP transport (`GET /`) directly without executing browser JavaScript or downloading embedded page assets (CSS, JS, images).
 2. **No HTML Body Content Assertions:** Requests are marked successful based on network completion within configured timeouts and non-error HTTP status codes (`2xx`/`3xx`), without inspecting HTML body content.
+3. **PDF Export Browser Requirement:** Automatic HTML-to-PDF rendering requires a local Chromium-based browser (`Chrome`, `Edge`, or `Chromium`, or `LOCUST_PDF_BROWSER`). In minimal environments without one, HTML and CSV reports are still generated while PDF export is skipped with a warning.

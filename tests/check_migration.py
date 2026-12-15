@@ -143,6 +143,7 @@ def verify_reports(prefix: Path, html_file: Path) -> dict[str, str]:
         assert path.is_file() and path.stat().st_size > 0, f"Missing or empty report file: {path}"
     html_text = html_file.read_text(encoding="utf-8", errors="replace")
     assert "<html" in html_text.lower() and "Executive Summary" in html_text
+    assert "Concurrent Users Over Time" in html_text and "SLA:" in html_text
     assert pdf_file.read_bytes().startswith(b"%PDF-"), f"Invalid PDF file header: {pdf_file}"
 
     with stats_csv.open(encoding="utf-8", newline="") as f:
